@@ -405,6 +405,7 @@ function enterRide(code, meta){
   trackLoad();
   startGps(); keepAwake();
   $("#btnRegroup").hidden = !R.isCap;
+  if (M.pendingShare) { const x = M.pendingShare; M.pendingShare = null; setTimeout(() => onShared(x), 1200); }
   $("#btnVoiceJoin").hidden = !CFG.agoraAppId;
   applyLang();
 }
@@ -482,6 +483,7 @@ function publishMe(force){
 setInterval(() => { if (R.code && riderRef) { publishMe(true); if (!R.myPos) riderRef.update({ t: now(), online: true }); scheduleRender(); } }, 15000);
 async function keepAwake(){ try { if ("wakeLock" in navigator) R.wake = await navigator.wakeLock.request("screen"); } catch(e){} }
 document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") takeNativeShare();
   if (document.visibilityState === "visible" && R.code) { keepAwake(); publishMe(true); applyMusic(); }
 });
 
@@ -666,8 +668,8 @@ $("#ridersList").addEventListener("click", e => {
 });
 
 // ---------- sheets ----------
-function openSheet(id){ closeSheets(); $("#scrim").hidden = false; $(id).hidden = false; if (id === "#shRiders") renderRiders(); if (id === "#shRadio") renderMusic(); }
-function closeSheets(){ ["#shRiders","#shMsgs","#shRadio"].forEach(s => { $(s).hidden = true; }); $("#scrim").hidden = true; }
+function openSheet(id){ closeSheets(); $("#scrim").hidden = false; $(id).hidden = false; if (id === "#shRiders") renderRiders(); if (id === "#shRadio") updateVoiceUI(); if (id === "#shMusic") renderMusic(); }
+function closeSheets(){ ["#shRiders","#shMsgs","#shRadio","#shMusic"].forEach(s => { $(s).hidden = true; }); $("#scrim").hidden = true; }
 $("#scrim").addEventListener("click", closeSheets);
 $$("[data-close]").forEach(b => b.addEventListener("click", closeSheets));
 $("#btnMsgs").addEventListener("click", () => openSheet("#shMsgs"));
@@ -954,7 +956,7 @@ async function applyMusic(){
   const s = M.state || {}, mode = s.mode;
   if (mode === "yt" && s.yt && s.yt.id) {
     if (M.radioUrl) { M.radioUrl = null; M.audio.pause(); M.audio.removeAttribute("src"); M.audio.load(); }
-    $("#ytDock").hidden = false;
+    $("#ytWrap").style.visibility = "visible";
     await loadYT();
     const y = s.yt, pos = ytPos(y);
     const cur = M.yt.getVideoData ? M.yt.getVideoData().video_id : null;
@@ -980,7 +982,7 @@ async function applyMusic(){
     }
   } else {
     if (M.yt && M.yt.stopVideo) M.yt.stopVideo();
-    $("#ytDock").hidden = true;
+    $("#ytWrap").style.visibility = "hidden";
     if (mode === "radio" && s.radio && s.radio.url) {
       if (M.radioUrl !== s.radio.url) { M.radioUrl = s.radio.url; M.audio.src = s.radio.url; }
       if (M.audio.paused && !M.radioStarting) {
@@ -1026,7 +1028,7 @@ function checkBlocked(){
   if (s.mode === "yt" && s.yt && !s.yt.paused && M.yt && M.yt.getPlayerState() !== 1 && M.yt.getPlayerState() !== 3) { M.blocked = true; armUnlock(); }
 }
 function armUnlock(){
-  $("#ytDockOpen").textContent = t("tapToListen");
+  updateMini();
   toast(t("tapToListen"), 5000);
   document.addEventListener("click", () => { M.blocked = false; applyMusic(); }, { once: true, capture: true });
 }
@@ -1037,7 +1039,124 @@ function applyVolumes(){
   M.audio.volume = vol / 100; M.audio.muted = M.mutedLocal;
 }
 setInterval(() => { if (R.code && M.state.mode) { applyMusic(); setYtStatus(); } }, 3000);
-$("#ytDockOpen").addEventListener("click", () => openSheet("#shRadio"));
+["#miniOpen", "#miniArt"].forEach(sel => $(sel).addEventListener("click", () => {
+  if (M.blocked) { M.blocked = false; applyMusic(); }
+  openSheet("#shMusic");
+}));
+$("#btnOpenMusic").addEventListener("click", () => openSheet("#shMusic"));
+$("#miniPlay").addEventListener("click", () => djToggle());
+$("#miniNext").addEventListener("click", () => djNext());
+$("#miniMute").addEventListener("click", () => $("#btnMuteMusic").click());
+
+// ----- mini player + now playing -----
+const ytThumb = id => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+const mmss = x => { x = Math.max(0, Math.floor(x || 0)); return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0"); };
+function updateMini(){
+  if (!R.code) return;
+  const s = M.state || {}, dj = isDJ();
+  const yt = s.mode === "yt" && s.yt && s.yt.id, radio = s.mode === "radio" && s.radio;
+  $("#mini").hidden = false;
+  $("#mini").classList.toggle("idle", !(yt || radio));
+  if (!(yt || radio)) {
+    const djN = s.dj === uid ? "" : (R.riders[s.dj] && R.riders[s.dj].name) || "";
+    $("#miniIco").hidden = false; $("#miniIco").textContent = "♪";
+    $("#miniTitle").textContent = t("musicIdleTitle");
+    $("#miniSub").textContent = dj ? t("musicIdleDj") : t("musicIdle", { name: djN || "DJ" });
+    ["#miniPlay", "#miniNext", "#miniMute"].forEach(x => { $(x).hidden = true; });
+    $("#npImg").hidden = true; $("#npIco").hidden = false; $("#npIco").textContent = "♪";
+    tickProgress(); return;
+  }
+  $("#miniMute").hidden = false;
+  $("#miniIco").hidden = !!yt; $("#miniIco").textContent = "📻";
+  $("#miniTitle").textContent = yt ? (s.yt.title || t("ytLinkSong")) : s.radio.name;
+  const djLabel = s.dj === uid ? t("youAreDj") : (R.riders[s.dj] && R.riders[s.dj].name) ? "DJ " + R.riders[s.dj].name : "";
+  $("#miniSub").textContent = M.blocked ? t("tapToListen")
+    : yt && s.yt.paused ? t("paused")
+    : [radio ? t("liveRadio") : (s.pl && s.pl.title && s.yt.fromPl ? s.pl.title : "YouTube"), djLabel].filter(Boolean).join(" · ");
+  // Thumbnail under the live player, so the square is never blank while a song loads.
+  $("#miniImg").hidden = !yt;
+  if (yt && $("#miniImg").dataset.id !== s.yt.id) { $("#miniImg").src = ytThumb(s.yt.id); $("#miniImg").dataset.id = s.yt.id; }
+  $("#mini").classList.toggle("blocked", !!M.blocked);
+  $("#miniPlay").hidden = !dj;
+  $("#miniPlay").textContent = yt && s.yt.paused ? "▶" : radio ? "■" : "❚❚";
+  $("#miniNext").hidden = !dj || !yt;
+  $("#miniMute").textContent = M.mutedLocal ? "🔇" : "🔊";
+  $("#miniMute").setAttribute("aria-label", M.mutedLocal ? t("musicOn") : t("musicOff"));
+  // now playing card in the sheet
+  $("#npImg").hidden = !yt; if (yt && $("#npImg").dataset.id !== s.yt.id) { $("#npImg").src = ytThumb(s.yt.id); $("#npImg").dataset.id = s.yt.id; }
+  $("#npIco").textContent = radio ? "📻" : "♪"; $("#npIco").hidden = !!yt;
+  tickProgress();
+}
+function tickProgress(){
+  const s = M.state || {};
+  let pct = 0, cur = "", dur = "";
+  if (s.mode === "yt" && s.yt && M.yt && M.yt.getDuration) {
+    const d = M.yt.getDuration() || 0, c = s.yt.paused ? (s.yt.pos || 0) : ytPos(s.yt);
+    if (d > 0) { pct = Math.min(100, c / d * 100); cur = mmss(c); dur = mmss(d); }
+  } else if (s.mode === "radio") { pct = 100; cur = "● " + t("liveRadio"); }
+  $("#miniBar").style.width = pct + "%"; $("#npBar").style.width = pct + "%";
+  $("#npCur").textContent = cur; $("#npDur").textContent = dur;
+  $("#mini").classList.toggle("live", s.mode === "radio");
+}
+setInterval(() => { if (R.code && !$("#mini").hidden) tickProgress(); }, 1000);
+
+// ----- one-tap moods: each starts a ready-made YouTube playlist (found once, then remembered) -----
+const MOODS = [
+  ["ride", "bollywood road trip songs playlist"], ["90s", "90s bollywood hits playlist"], ["punjabi", "punjabi hit songs playlist"],
+  ["arijit", "arijit singh best songs playlist"], ["party", "bollywood party songs playlist"], ["old", "old hindi songs kishore rafi lata playlist"],
+  ["sufi", "sufi songs hindi playlist"], ["chill", "hindi lofi songs playlist"]
+];
+function renderMoods(){
+  const show = isDJ() && !!CFG.youtubeApiKey;
+  $("#moodRow").hidden = !show;
+  if (show) $("#moodRow").innerHTML = `<div class="moodhead">${esc(t("pickVibe"))}</div>` + MOODS.map(([k]) => `<button data-mood="${k}" class="mood m-${k}"><b>${esc(t("mood_" + k))}</b><small>${esc(t("mood_" + k + "_sub"))}</small></button>`).join("");
+}
+$("#moodRow").addEventListener("click", async e => {
+  const b = e.target.closest("[data-mood]"); if (!b || !isDJ()) return;
+  const k = b.dataset.mood, q = (MOODS.find(m => m[0] === k) || [])[1];
+  b.classList.add("busy");
+  try {
+    const cacheKey = "aa_mood_" + k;
+    let list = store.get(cacheKey);
+    if (!list) {
+      const r = await getJSON(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist&maxResults=5&regionCode=IN&q=${encodeURIComponent(q)}&key=${encodeURIComponent(CFG.youtubeApiKey)}`);
+      const ids = (r.items || []).map(it => it.id.playlistId).filter(Boolean);
+      for (const id of ids) {
+        const items = await playlistItems(id);
+        if (items && items.items.length >= 8) { list = id; break; }
+      }
+      if (list) store.set(cacheKey, list);
+    }
+    if (list) await startPlaylist(list, t("mood_" + k));
+    else toast(t("playlistFail"), 5000);
+  } catch(err) { toast(t("errNetwork"), 5000); }
+  b.classList.remove("busy");
+});
+
+// ----- songs shared from the YouTube / YouTube Music app (Share → Throttle Tribe) -----
+async function onShared(text){
+  text = String(text || "");
+  const id = parseYtId(text), list = parsePlaylistId(text);
+  if (!id && !list) { toast(t("shareNotYt"), 5000); return; }
+  if (!R.code) { M.pendingShare = text; toast(t("shareJoinFirst"), 6000); return; }
+  M.tab = "yt"; openSheet("#shMusic");
+  ytResults = [];
+  if (list) ytResults.push({ list, title: t("ytLinkPlaylist"), thumb: id ? `https://i.ytimg.com/vi/${id}/default.jpg` : "" });
+  if (id) ytResults.push({ id, title: t("ytLinkSong"), thumb: `https://i.ytimg.com/vi/${id}/default.jpg` });
+  renderYtResults();
+  toast(isDJ() ? t("sharedReadyDj") : t("sharedReady"), 5000);
+  // Fill in real names (cheap lookups) so the rider sees what they shared.
+  if (CFG.youtubeApiKey) {
+    try {
+      if (id) { const v = await getJSON(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${encodeURIComponent(CFG.youtubeApiKey)}`); const sn = v.items && v.items[0] && v.items[0].snippet; if (sn) ytResults.forEach(r => { if (r.id === id) { r.title = decodeHtml(sn.title); r.sub = decodeHtml(sn.channelTitle || ""); } }); }
+      if (list) { const pm = await getJSON(`https://www.googleapis.com/youtube/v3/playlists?part=snippet&id=${list}&key=${encodeURIComponent(CFG.youtubeApiKey)}`); const sn = pm.items && pm.items[0] && pm.items[0].snippet; if (sn) ytResults.forEach(r => { if (r.list === list) { r.title = decodeHtml(sn.title); r.sub = decodeHtml(sn.channelTitle || ""); } }); }
+      renderYtResults();
+    } catch(e){}
+  }
+}
+window.__onShared = onShared;
+window.__checkShare = () => takeNativeShare();
+function takeNativeShare(){ try { const x = NATIVE && NATIVE.takeShared && NATIVE.takeShared(); if (x) onShared(x); } catch(e){} }
 
 // DJ actions
 const musicRef = p => db.ref(`rides/${R.code}/music${p ? "/" + p : ""}`);
@@ -1291,7 +1410,11 @@ function renderMusic(){
   $("#reqHead").textContent = reqs.length ? t("requestsN", { n: reqs.length }) : "";
   $("#reqList").innerHTML = reqs.map(([k, r]) => `<div class="item"><span class="t">${esc(r.title || t("ytLinkSong"))} <small class="muted">· ${esc(r.name)}</small></span>${dj ? `<button class="go" data-ok="${esc(k)}">${esc(t("accept"))}</button><button data-no="${esc(k)}">×</button>` : `<small class="muted">${esc(t("pending"))}</small>`}</div>`).join("");
   $("#btnMuteMusic").textContent = M.mutedLocal ? t("musicOn") : t("musicOff");
-  $("#ytDockOpen").textContent = M.blocked ? t("tapToListen") : t("openRadio");
+  renderMoods();
+  const online = Object.values(R.riders || {}).filter(r => r.online && !r.ended).length || 1;
+  $("#musicListeners").textContent = t("listening", { n: online });
+  $("#shareHint").hidden = !NATIVE; $("#shareHint").textContent = t("shareHint");
+  updateMini();
   // playlist bar and search type
   const pl = s.pl;
   $("#plBar").hidden = !(s.mode === "yt" && pl && pl.items && pl.items.length);
@@ -1449,8 +1572,9 @@ if (NATIVE && NATIVE.checkUpdate) {
   $("#btnUpdate").hidden = false;
   $("#btnUpdate").addEventListener("click", () => NATIVE.checkUpdate());
 }
-$("#buildInfo").textContent = (NATIVE && NATIVE.appVersion ? "App v" + NATIVE.appVersion() + " · " : "") + "Build 2026-12-21f" + (NATIVE ? " · Android" : "") + " · " + (((CFG.firebase || {}).projectId) || "no-config") + (CFG.agoraAppId ? " · radio ✓" : "");
+$("#buildInfo").textContent = (NATIVE && NATIVE.appVersion ? "App v" + NATIVE.appVersion() + " · " : "") + "Build 2026-12-21g" + (NATIVE ? " · Android" : "") + " · " + (((CFG.firebase || {}).projectId) || "no-config") + (CFG.agoraAppId ? " · radio ✓" : "");
 showJoinHome();
+setTimeout(takeNativeShare, 800);
 // Opened from an invite link with a saved profile: go straight into the ride.
 if (urlCode && savedProfile()) {
   fbReady().then(() => db.ref(`rides/${urlCode}/meta`).get()).then(snap => {

@@ -1,5 +1,14 @@
 window.I18N = {
 en: {
+  youAreDj: "You are DJ",
+  openMusic: "Open group music", groupMusic: "Group music", listening: "{n} listening", pickVibe: "Pick a vibe · one tap plays for everyone",
+  musicIdleTitle: "Group music", musicIdleDj: "Tap to pick a vibe", musicIdle: "{name} will start the music", liveRadio: "Live radio",
+  shareHint: "Found a song in YouTube or YouTube Music? Tap Share, then Throttle Tribe. No copy-paste needed.",
+  shareNotYt: "That was not a YouTube link. Share a song from YouTube or YouTube Music.", shareJoinFirst: "Song saved. Join a ride and it will be ready to play.",
+  sharedReady: "Song ready. Tap Request to send it to the DJ.", sharedReadyDj: "Song ready. Tap Play now, or + to add it to the line.",
+  mood_ride: "Ride Hits", mood_ride_sub: "Highway Bollywood", mood_90s: "90s Gold", mood_90s_sub: "Kumar Sanu era", mood_punjabi: "Punjabi", mood_punjabi_sub: "Bhangra on wheels",
+  mood_arijit: "Arijit", mood_arijit_sub: "Soft and slow", mood_party: "Party", mood_party_sub: "Remix and dance", mood_old: "Old is Gold", mood_old_sub: "Kishore, Rafi, Lata",
+  mood_sufi: "Sufi", mood_sufi_sub: "Sufi and ghazal", mood_chill: "Lo-fi", mood_chill_sub: "Chill cruise",
   tag_fav: "★ Favourites", tag_top: "Top India", tag_oldies: "Old is Gold", tag_party: "Party", tag_lofi: "Lo-fi Chill", tag_english: "English Hits", tag_ghazal: "Ghazal & Sufi",
   stSearchPh: "Search a station, e.g. Mirchi, Rafi", surprise: "🎲 Surprise me", favEmpty: "No favourites yet. Tap ☆ next to a station to save it here.",
   favAdded: "Saved to favourites", favourite: "Favourite", playingNow: "On air", nowOnAir: "Now on air: {name}",
@@ -82,6 +91,15 @@ en: {
   justNow: "just now", secAgo: "{n} sec ago", minAgo: "{n} min ago", hrAgo: "{n} h ago"
 },
 hi: {
+  youAreDj: "आप DJ हैं",
+  openMusic: "ग्रुप म्यूज़िक खोलें", groupMusic: "ग्रुप म्यूज़िक", listening: "{n} सुन रहे हैं", pickVibe: "मूड चुनें · एक टैप, सबके लिए बजेगा",
+  musicIdleTitle: "ग्रुप म्यूज़िक", musicIdleDj: "मूड चुनने के लिए टैप करें", musicIdle: "{name} म्यूज़िक शुरू करेंगे", liveRadio: "लाइव रेडियो",
+  shareHint: "YouTube या YouTube Music में गाना मिला? Share दबाएँ, फिर Throttle Tribe चुनें। कॉपी-पेस्ट की ज़रूरत नहीं।",
+  shareNotYt: "ये YouTube का लिंक नहीं था। YouTube या YouTube Music से गाना शेयर करें।", shareJoinFirst: "गाना सेव हो गया। राइड जॉइन करें, वहाँ चलाने के लिए तैयार मिलेगा।",
+  sharedReady: "गाना तैयार है। DJ को भेजने के लिए रिक्वेस्ट दबाएँ।", sharedReadyDj: "गाना तैयार है। अभी चलाएँ दबाएँ, या + से लाइन में लगाएँ।",
+  mood_ride: "राइड हिट्स", mood_ride_sub: "हाईवे बॉलीवुड", mood_90s: "90s गोल्ड", mood_90s_sub: "कुमार सानू वाला दौर", mood_punjabi: "पंजाबी", mood_punjabi_sub: "भांगड़ा ऑन व्हील्स",
+  mood_arijit: "अरिजीत", mood_arijit_sub: "धीमे और प्यारे", mood_party: "पार्टी", mood_party_sub: "रीमिक्स और डांस", mood_old: "पुराने गाने", mood_old_sub: "किशोर, रफ़ी, लता",
+  mood_sufi: "सूफ़ी", mood_sufi_sub: "सूफ़ी और ग़ज़ल", mood_chill: "लो-फ़ाई", mood_chill_sub: "आराम की सवारी",
   tag_fav: "★ पसंदीदा", tag_top: "टॉप इंडिया", tag_oldies: "पुराने गाने", tag_party: "पार्टी", tag_lofi: "लो-फ़ाई चिल", tag_english: "इंग्लिश हिट्स", tag_ghazal: "ग़ज़ल और सूफ़ी",
   stSearchPh: "स्टेशन खोजें, जैसे मिर्ची, रफ़ी", surprise: "🎲 कुछ भी चला दो", favEmpty: "अभी कोई पसंदीदा नहीं। स्टेशन के आगे ☆ दबाएँ, वो यहाँ सेव हो जाएगा।",
   favAdded: "पसंदीदा में सेव हो गया", favourite: "पसंदीदा", playingNow: "चल रहा है", nowOnAir: "अब चल रहा है: {name}",

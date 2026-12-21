@@ -7,7 +7,7 @@
 <title>Throttle Tribe · Amar Autos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -115,8 +115,21 @@
 
   <div class="board" id="board"></div>
 
-  <div id="ytDock" class="ytdock" hidden><div id="ytPlayer"></div><button id="ytDockOpen" class="ytdockbtn"></button></div>
 
+  <!-- Mini player: always visible while group music plays. The YouTube player itself sits inside
+       the artwork square (full size, cropped by its frame), so it plays normally but fits the layout. -->
+  <div class="mini" id="mini" hidden>
+    <button class="mini-art" id="miniArt" aria-label="Music">
+      <img class="mini-img" id="miniImg" alt="" hidden>
+      <span class="ytwrap" id="ytWrap"><span id="ytPlayer"></span></span>
+      <span class="mini-ico" id="miniIco">📻</span>
+    </button>
+    <button class="mini-mid" id="miniOpen"><b id="miniTitle"></b><small id="miniSub"></small></button>
+    <button class="mini-btn" id="miniPlay" hidden></button>
+    <button class="mini-btn" id="miniNext" hidden>⏭</button>
+    <button class="mini-btn" id="miniMute"></button>
+    <span class="mini-prog"><i id="miniBar"></i></span>
+  </div>
   <div class="actions">
     <button class="btn brassbtn" id="btnRadio" data-i18n="radio"></button>
     <button class="btn dark" id="btnMsgs" data-i18n="message"></button>
@@ -156,11 +169,25 @@
       <p class="muted small" data-i18n="handsFreeNote"></p>
     </div>
 
-    <div class="card">
-      <div class="musichead">
-        <div class="grow"><div class="eyebrow" id="djOut"></div><div class="nowplaying" id="nowOut"></div></div>
+    <button class="btn dark wide" id="btnOpenMusic" data-i18n="openMusic"></button>
+  </section>
+
+  <section class="sheet music" id="shMusic" hidden>
+    <div class="handle"></div>
+    <div class="shead"><h2 data-i18n="groupMusic"></h2><span class="pill" id="musicListeners"></span><button class="x" data-close data-ia="a_close" aria-label="Close">×</button></div>
+    <div class="musicwrap">
+      <div class="np">
+        <div class="np-art"><img id="npImg" alt="" hidden><span class="np-ico" id="npIco">♪</span></div>
+        <div class="np-info">
+          <div class="eyebrow" id="djOut"></div>
+          <div class="nowplaying" id="nowOut"></div>
+          <div class="np-prog"><i id="npBar"></i></div>
+          <div class="np-time"><span id="npCur"></span><span id="npDur"></span></div>
+        </div>
+      </div>
+      <div class="np-ctrl">
         <button class="round" id="btnPlayPause" data-ia="a_playpause" aria-label="Play / Pause" hidden></button>
-        <button class="round dim" id="btnNext" data-ia="a_next" aria-label="Next" hidden>›</button>
+        <button class="round dim" id="btnNext" data-ia="a_next" aria-label="Next" hidden>⏭</button>
       </div>
       <div class="tabs" role="tablist">
         <button role="tab" id="tabYt">YouTube</button>
@@ -173,6 +200,8 @@
           <span class="grow"><b id="plTitle"></b><small id="plPos"></small></span>
           <button class="linkbtn" id="btnPlStop"></button>
         </div>
+        <div class="moods" id="moodRow" hidden></div>
+        <p class="muted small sharehint" id="shareHint" hidden></p>
         <div class="chips" id="ytKinds" hidden>
           <button data-kind="video" class="on" id="kindSongs"></button><button data-kind="playlist" id="kindPl"></button>
         </div>
@@ -242,8 +271,8 @@
 <script src="https://cdn.jsdelivr.net/npm/firebase@12.19.0/firebase-auth-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@12.19.0/firebase-database-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/agora-rtc-sdk-ng@4.24.8/AgoraRTC_N-production.js"></script>
-<script src="config.js?v=7"></script>
-<script src="i18n.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="i18n.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
