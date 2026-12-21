@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14171A">
+<title>Throttle Tribe · Amar Autos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Hind:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ================= JOIN ================= -->
+<main id="scrJoin" class="screen pad">
+  <div class="langsw" role="group" data-ia="a_lang" aria-label="Language / भाषा">
+    <button data-lang="en">English</button><button data-lang="hi">हिंदी</button>
+  </div>
+  <div class="brand">
+    <small id="brandEyebrow">Amar Autos</small>
+    <h1 id="appNameOut">Throttle Tribe</h1>
+    <p data-i18n="tagline"></p>
+  </div>
+  <!-- First time on this phone: rider profile (saved on the phone, asked only once) -->
+  <div class="card" id="profForm" hidden>
+    <div class="ctitle" data-i18n="profTitle"></div>
+    <p class="muted small" data-i18n="profSub"></p>
+    <div class="field"><label for="inName" data-i18n="yourName"></label><input id="inName" maxlength="24" autocomplete="name"></div>
+    <div class="field"><label for="inPhone" data-i18n="mobile"></label><input id="inPhone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel"></div>
+    <div class="field"><label for="inBike" data-i18n="yourBike"></label><select id="inBike"></select></div>
+    <p class="err" id="profErr"></p>
+    <button class="btn primary" id="btnSaveProf" data-i18n="saveProf"></button>
+    <button class="btn ghost" id="btnCancelProf" data-i18n="cancel" hidden></button>
+  </div>
+
+  <!-- Every time after that: just the ride code -->
+  <div id="home" hidden>
+    <div class="mecard">
+      <span class="bav big" id="meAv"></span>
+      <div class="grow"><div class="hello" id="helloOut"></div><div class="muted small" id="meLine"></div></div>
+      <button class="linkbtn" id="btnEditProf" data-i18n="edit"></button>
+    </div>
+    <button class="rejoin" id="btnRejoin" hidden>
+      <span class="live-dot"></span>
+      <span class="grow"><b id="rejoinTitle"></b><small id="rejoinSub"></small></span>
+      <span class="chev">›</span>
+    </button>
+    <div class="card join">
+      <label for="inCode" class="ctitle" data-i18n="rideCodeLbl"></label>
+      <input id="inCode" class="codein" maxlength="400" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <p class="err" id="joinErr"></p>
+      <button class="btn primary" id="btnJoin" data-i18n="joinRide"></button>
+    </div>
+    <div class="or"><span data-i18n="or"></span></div>
+    <button class="btn ghost wide" id="btnNew" data-i18n="newRide"></button>
+  </div>
+  <p class="fine" data-i18n="privacyNote"></p>
+  <p class="fine" id="buildInfo" style="opacity:.6"></p>
+  <button class="btn ghost" id="btnUpdate" hidden></button>
+</main>
+
+<!-- ================= CAPTAIN SETUP ================= -->
+<section id="scrSetup" class="screen pad" hidden>
+  <div class="shead"><button class="sq" id="setupBack" data-ia="a_back" aria-label="Back">‹</button><h2 data-i18n="setRide"></h2></div>
+  <div class="field"><label for="inRideName" data-i18n="rideNameLbl"></label><input id="inRideName" maxlength="40"></div>
+  <div class="field">
+    <label for="searchIn" data-i18n="searchLbl"></label>
+    <form id="searchForm" class="search dark" role="search">
+      <input id="searchIn" autocomplete="off">
+      <button type="submit" class="sq small" data-ia="a_search" aria-label="Search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      </button>
+    </form>
+    <div id="searchResults" class="results" hidden></div>
+  </div>
+  <div class="points" id="pointsList"></div>
+  <p class="muted small" id="pickHint"></p>
+  <div class="grid2">
+    <button class="btn dark" id="btnMyLoc" data-i18n="useMyLocation"></button>
+    <button class="btn dark" id="btnAddStop" data-i18n="addStop"></button>
+  </div>
+  <div class="field"><label for="inTime" data-i18n="startTime"></label><input id="inTime" type="datetime-local"></div>
+  <div class="routeinfo"><span class="muted" data-i18n="routeLbl"></span><b id="routeInfo">–</b></div>
+  <p class="err" id="setupErr"></p>
+  <button class="btn primary" id="btnCreate" data-i18n="createRide"></button>
+</section>
+
+<!-- ================= RIDE ================= -->
+<section id="scrRide" class="screen" hidden>
+  <header class="topbar">
+    <button class="codechip" id="codeChip"><small id="rideNameOut"></small><b id="codeOut"></b></button>
+    <span class="grow"></span>
+    <button class="pill" id="connPill"><i></i><span></span></button>
+    <div class="langsw mini" role="group" data-ia="a_lang" aria-label="Language / भाषा">
+      <button data-lang="en">EN</button><button data-lang="hi">हिं</button>
+    </div>
+    <button class="sq brass" id="btnInvite" data-ia="a_invite" aria-label="Invite">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M19 8v6M16 11h6"/></svg>
+    </button>
+  </header>
+  <div class="pinned" id="pinnedMsg" hidden></div>
+  <button class="pill voicejoin" id="btnVoiceJoin" hidden></button>
+
+  <div class="stats">
+    <div><b id="stSpeed">–</b><span data-i18n="yourSpeed"></span></div>
+    <div><b id="stRemain">–</b><span id="stRemainLbl"></span></div>
+    <div><b id="stEta">–</b><span data-i18n="arrive"></span></div>
+  </div>
+
+  <div class="rprog" id="rprog">
+    <div class="rphead"><span id="rpStart"></span><span id="rpDone"></span><span id="rpEnd"></span></div>
+    <div class="rpbar"><div class="rpfill" id="rpFill"></div><div class="rpgroup" id="rpGroup"></div><div class="rpme" id="rpMe"></div></div>
+    <div class="rpnote" id="rpNote"></div>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <div id="ytDock" class="ytdock" hidden><div id="ytPlayer"></div><button id="ytDockOpen" class="ytdockbtn"></button></div>
+
+  <div class="actions">
+    <button class="btn brassbtn" id="btnRadio" data-i18n="radio"></button>
+    <button class="btn dark" id="btnMsgs" data-i18n="message"></button>
+    <button class="btn dark" id="btnRoute" data-i18n="routeBtn"></button>
+    <button class="btn sos" id="btnSos">SOS</button>
+  </div>
+
+  <!-- sheets -->
+  <div class="scrim" id="scrim" hidden></div>
+
+  <section class="sheet" id="shRiders" hidden>
+    <div class="handle"></div>
+    <div class="shead"><h2 data-i18n="riders"></h2><span class="muted" id="ridersCount"></span><button class="x" data-close data-ia="a_close" aria-label="Close">×</button></div>
+    <div class="alert" id="behindAlert" hidden></div>
+    <div class="list" id="ridersList"></div>
+    <button class="btn ghost" id="btnEnd" data-i18n="endRide"></button>
+  </section>
+
+  <section class="sheet" id="shMsgs" hidden>
+    <div class="handle"></div>
+    <div class="shead"><h2 data-i18n="quickMsg"></h2><button class="x" data-close data-ia="a_close" aria-label="Close">×</button></div>
+    <p class="muted small" data-i18n="quickMsgHint"></p>
+    <div class="grid2" id="quickGrid"></div>
+    <button class="btn dark wide" id="btnRegroup" hidden></button>
+    <div class="list" id="msgLog"></div>
+  </section>
+
+  <section class="sheet" id="shRadio" hidden>
+    <div class="handle"></div>
+    <div class="shead"><h2 data-i18n="rideRadio"></h2><span class="pill ok" id="voicePill"></span><button class="x" data-close data-ia="a_close" aria-label="Close">×</button></div>
+    <div class="card" id="voiceCard">
+      <div class="speaking" id="speakingOut"></div>
+      <div class="row center">
+        <button class="btn dark grow" id="btnMic"></button>
+        <button class="btn dark grow" id="btnVoiceLeave" data-i18n="leaveRadio"></button>
+      </div>
+      <p class="muted small" data-i18n="handsFreeNote"></p>
+    </div>
+
+    <div class="card">
+      <div class="musichead">
+        <div class="grow"><div class="eyebrow" id="djOut"></div><div class="nowplaying" id="nowOut"></div></div>
+        <button class="round" id="btnPlayPause" data-ia="a_playpause" aria-label="Play / Pause" hidden></button>
+        <button class="round dim" id="btnNext" data-ia="a_next" aria-label="Next" hidden>›</button>
+      </div>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tabYt">YouTube</button>
+        <button role="tab" id="tabRadio"></button>
+      </div>
+
+      <div id="paneYt">
+        <form class="search" id="ytForm">
+          <input id="ytIn" autocomplete="off">
+          <button type="submit" class="sq small" aria-label="Go">›</button>
+        </form>
+        <div class="list" id="ytResults"></div>
+        <div class="subhead" id="queueHead"></div>
+        <div class="list" id="queueList"></div>
+        <div class="subhead" id="reqHead"></div>
+        <div class="list" id="reqList"></div>
+      </div>
+
+      <div id="paneRadio" hidden>
+        <div class="chips" id="stationTags"></div>
+        <div class="list" id="stationList"></div>
+      </div>
+
+      <div class="row">
+        <button class="btn dark grow" id="btnMuteMusic"></button>
+        <button class="btn dark grow" id="btnDjHand" hidden></button>
+      </div>
+      <p class="muted small" data-i18n="musicNote"></p>
+      <p class="muted small" id="ytStatus"></p>
+    </div>
+  </section>
+
+  <div class="banner sosb" id="sosBanner" hidden>
+    <small data-i18n="emergency"></small>
+    <h3 id="sosTitle"></h3>
+    <p id="sosText"></p>
+    <div class="grid2">
+      <a class="btn white" id="sosNav" target="_blank" rel="noopener" data-i18n="route"></a>
+      <a class="btn white" id="sosCall" data-i18n="call"></a>
+      <button class="btn outline" id="sosOk" data-i18n="okGotIt"></button>
+    </div>
+  </div>
+  <div class="banner warn" id="gpsBanner" hidden>
+    <h3 data-i18n="locOffTitle"></h3>
+    <p id="gpsMsg"></p>
+    <button class="btn primary" id="gpsRetry" data-i18n="tryAgain"></button>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+</section>
+
+<!-- ================= SUMMARY ================= -->
+<section id="scrSummary" class="screen pad" hidden>
+  <div class="shead"><h1 class="h1s" data-i18n="rideComplete"></h1></div>
+  <canvas id="sumCanvas" width="1080" height="1350"></canvas>
+  <div class="grid2">
+    <button class="btn wa" id="btnShareSum" data-i18n="shareCard"></button>
+    <button class="btn dark" id="btnSaveSum" data-i18n="saveImage"></button>
+  </div>
+  <a id="sumDownload" download="throttle-tribe-ride.png" hidden></a>
+  <button class="btn ghost" id="btnHome" data-i18n="backHome"></button>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/firebase@12.19.0/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@12.19.0/firebase-auth-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@12.19.0/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/agora-rtc-sdk-ng@4.24.8/AgoraRTC_N-production.js"></script>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
