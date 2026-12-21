@@ -13,7 +13,23 @@ const store = {
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const BIKES = ["Classic 350","Bullet 350","Hunter 350","Meteor 350","Goan Classic 350","Himalayan 450","Guerrilla 450","Scram 440","Interceptor 650","Continental GT 650","Super Meteor 650","Shotgun 650","Bear 650","Classic 650","Other"];
 const COLORS = ["#F78154","#7BD389","#F2C14E","#B8A1FF","#5FD3D9","#FF9EC4","#C3E86B","#FFB870","#E6A0FF","#8FD1FF"];
-const STATION_TAGS = ["bollywood","punjabi","retro","hindi","devotional"];
+// Radio genres. Each one merges a few radio-browser.info searches (by tag and by station name),
+// because many Indian genres have only a handful of stations tagged with India as the country.
+const STATION_CATS = {
+  fav: [],
+  top: ["countrycode=IN"],
+  bollywood: ["tag=bollywood", "tag=hindi"],
+  oldies: ["name=purane", "name=evergreen&countrycode=IN", "name=kishore", "name=rafi", "name=lata", "name=mukesh", "tag=retro&countrycode=IN"],
+  punjabi: ["tag=punjabi", "name=punjabi"],
+  party: ["tag=edm", "name=remix", "tag=dance&countrycode=IN"],
+  lofi: ["tag=lofi", "tag=chillout"],
+  english: ["tag=top%2040", "tag=pop&countrycode=US", "tag=hits&countrycode=GB"],
+  devotional: ["name=bhakti", "tag=devotional&countrycode=IN"],
+  ghazal: ["name=ghazal", "tag=ghazal", "name=sufi%20soul"]
+};
+const STATION_TAGS = Object.keys(STATION_CATS);
+const RB_HOSTS = ["https://de1.api.radio-browser.info", "https://nl1.api.radio-browser.info", "https://at1.api.radio-browser.info"];
+const RB_SKIP = /quran|reading of|jesus|catholic|church|sermon|bible/i;
 
 // ---------- language ----------
 let LANG = store.get("aa_lang") || ((navigator.language || "").toLowerCase().startsWith("hi") ? "hi" : "en");
@@ -888,7 +904,7 @@ $("#btnMic").addEventListener("click", async () => {
 $("#btnVoiceLeave").addEventListener("click", () => voiceLeave());
 
 // ---------- MUSIC ----------
-const M = { state: {}, requests: {}, tab: "yt", yt: null, ytReady: null, audio: new Audio(), mutedLocal: store.get("aa_music_mute") === "1", tag: "bollywood", stations: [], blocked: false };
+const M = { state: {}, requests: {}, tab: "yt", yt: null, ytReady: null, audio: new Audio(), mutedLocal: store.get("aa_music_mute") === "1", tag: "top", stations: [], stCache: {}, stQuery: "", ytKind: "video", blocked: false };
 M.audio.preload = "none";
 // Mobile data drops a radio stream when the signal is weak; reconnect it instead of staying silent.
 ["error","stalled","ended"].forEach(ev => M.audio.addEventListener(ev, () => {
@@ -921,7 +937,7 @@ function loadYT(){
           M.ytError = ev && ev.data; setYtStatus();
           toast(t("songBlockedCode", { code: M.ytError }), 6000);
           // Skip to the next song only when one is queued; never stop the whole group's music because of one song.
-          if (isDJ() && Object.keys(M.state.queue || {}).length) djNext();
+          if (isDJ() && (Object.keys(M.state.queue || {}).length || (M.state.pl && M.state.pl.items && M.state.pl.items.length > 1))) setTimeout(djNext, 1500);
         }
       } });
   }));
@@ -1028,13 +1044,74 @@ const musicRef = p => db.ref(`rides/${R.code}/music${p ? "/" + p : ""}`);
 function djPlay(id, title){ musicRef().update({ mode: "yt", yt: { id, title: title || "", startAt: now(), paused: false }, radio: null }); }
 function djQueue(id, title){ musicRef("queue").push({ id, title: title || "", by: ME.name }); toast(t("queued")); }
 async function djNext(){
+  if (M.advancing && Date.now() - M.advancing < 3000) return;   // ended + error can both fire for one song
+  M.advancing = Date.now();
   const q = M.state.queue || {};
   const keys = Object.keys(q).sort();
-  if (!keys.length) { const y = M.state.yt; if (y && !y.paused) musicRef("yt").update({ paused: true, pos: ytPos(y) }); return; }
-  const k = keys[0], it = q[k];
-  await musicRef("queue/" + k).remove();
-  djPlay(it.id, it.title);
+  if (keys.length) {
+    const k = keys[0], it = q[k];
+    await musicRef("queue/" + k).remove();
+    djPlay(it.id, it.title);
+    return;
+  }
+  // Requested songs come first; after them the playlist carries on, and starts again from the top at the end.
+  const pl = M.state.pl;
+  if (pl && pl.items && pl.items.length) {
+    const idx = ((pl.idx == null ? -1 : pl.idx) + 1) % pl.items.length;
+    const it = pl.items[idx];
+    musicRef().update({ mode: "yt", yt: { id: it.id, title: it.title || "", startAt: now(), paused: false, fromPl: true }, "pl/idx": idx, radio: null });
+    return;
+  }
+  const y = M.state.yt; if (y && !y.paused) musicRef("yt").update({ paused: true, pos: ytPos(y) });
 }
+// ----- YouTube playlists -----
+function parsePlaylistId(s){
+  const m = String(s || "").match(/[?&]list=([A-Za-z0-9_-]{10,})/);
+  return m ? m[1] : null;
+}
+// Get the songs of a playlist: with the YouTube key (titles included), or else from a hidden player (ids only).
+async function playlistItems(listId){
+  if (CFG.youtubeApiKey) {
+    try {
+      let items = [], token = "", title = "";
+      try {
+        const meta = await getJSON(`https://www.googleapis.com/youtube/v3/playlists?part=snippet&id=${encodeURIComponent(listId)}&key=${encodeURIComponent(CFG.youtubeApiKey)}`);
+        title = meta.items && meta.items[0] ? decodeHtml(meta.items[0].snippet.title) : "";
+      } catch(e){}
+      for (let page = 0; page < 4; page++) {
+        const r = await getJSON(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${encodeURIComponent(listId)}&key=${encodeURIComponent(CFG.youtubeApiKey)}${token ? "&pageToken=" + token : ""}`);
+        (r.items || []).forEach(it => {
+          const sn = it.snippet || {}, id = sn.resourceId && sn.resourceId.videoId, tt = decodeHtml(sn.title || "");
+          if (id && !/^(Deleted|Private) video$/i.test(tt)) items.push({ id, title: tt.slice(0, 90) });
+        });
+        token = r.nextPageToken; if (!token) break;
+      }
+      if (items.length) return { title, items };
+    } catch(e){}
+  }
+  await loadYT();
+  return new Promise(resolve => {
+    const box = document.createElement("div"); box.style.cssText = "position:absolute;width:1px;height:1px;left:-9999px;overflow:hidden";
+    const el = document.createElement("div"); box.appendChild(el); document.body.appendChild(box);
+    let done = false;
+    const finish = r => { if (done) return; done = true; try { pp.destroy(); } catch(e){} box.remove(); resolve(r); };
+    const pp = new YT.Player(el, { width: 1, height: 1, playerVars: { listType: "playlist", list: listId, origin: location.origin },
+      events: { onReady: () => { const tryGet = n => { const ids = pp.getPlaylist && pp.getPlaylist(); if (ids && ids.length) finish({ title: "", items: ids.map(id => ({ id, title: "" })) }); else if (n > 0) setTimeout(() => tryGet(n - 1), 700); else finish(null); }; tryGet(10); },
+        onError: () => finish(null) } });
+    setTimeout(() => finish(null), 12000);
+  });
+}
+async function startPlaylist(listId, title){
+  if (!isDJ()) return toast(t("onlyDjPlaylist"));
+  toast(t("playlistLoading"));
+  const r = await playlistItems(listId);
+  if (!r || !r.items.length) return toast(t("playlistFail"), 5000);
+  const items = r.items.slice(0, 200), first = items[0];
+  await musicRef().update({ mode: "yt", radio: null, pl: { id: listId, title: (title || r.title || t("playlist")).slice(0, 80), items, idx: 0 },
+    yt: { id: first.id, title: first.title || "", startAt: now(), paused: false, fromPl: true } });
+  toast(t("playlistStarted", { n: items.length }));
+}
+function stopPlaylist(){ if (isDJ()) musicRef("pl").remove(); }
 function djToggle(){
   const s = M.state;
   if (s.mode === "yt" && s.yt) {
@@ -1051,6 +1128,8 @@ $("#btnMuteMusic").addEventListener("click", () => {
   if (!M.mutedLocal) applyMusic();
 });
 $("#tabYt").addEventListener("click", () => { M.tab = "yt"; renderMusic(); });
+$("#ytKinds").addEventListener("click", e => { const b = e.target.closest("[data-kind]"); if (!b) return; M.ytKind = b.dataset.kind; ytResults = []; renderMusic(); if ($("#ytIn").value.trim()) $("#ytForm").requestSubmit(); });
+$("#btnPlStop").addEventListener("click", stopPlaylist);
 $("#tabRadio").addEventListener("click", () => { M.tab = "radio"; renderMusic(); if (!M.stations.length) loadStations(); });
 
 function parseYtId(s){
@@ -1063,23 +1142,40 @@ let ytResults = [];
 $("#ytForm").addEventListener("submit", async e => {
   e.preventDefault();
   const q = $("#ytIn").value.trim(); if (!q) return;
-  const id = parseYtId(q);
-  if (id) { ytResults = [{ id, title: t("ytLinkSong"), thumb: `https://i.ytimg.com/vi/${id}/default.jpg` }]; renderYtResults(); return; }
+  const id = parseYtId(q), listId = parsePlaylistId(q);
+  if (id || listId) {
+    ytResults = [];
+    if (listId) ytResults.push({ list: listId, title: t("ytLinkPlaylist"), thumb: id ? `https://i.ytimg.com/vi/${id}/default.jpg` : "" });
+    if (id) ytResults.push({ id, title: t("ytLinkSong"), thumb: `https://i.ytimg.com/vi/${id}/default.jpg` });
+    renderYtResults(); return;
+  }
   if (!CFG.youtubeApiKey) { toast(t("pasteLinkHint"), 5000); return; }
   $("#ytResults").innerHTML = `<div class="muted small">${esc(t("searching"))}</div>`;
   try {
-    const r = await getJSON(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=8&regionCode=IN&q=${encodeURIComponent(q)}&key=${encodeURIComponent(CFG.youtubeApiKey)}`);
-    ytResults = (r.items || []).map(it => ({ id: it.id.videoId, title: decodeHtml(it.snippet.title), thumb: it.snippet.thumbnails && it.snippet.thumbnails.default && it.snippet.thumbnails.default.url }));
-    renderYtResults();
+    const pl = M.ytKind === "playlist";
+    const r = await getJSON(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=${pl ? "playlist" : "video&videoEmbeddable=true"}&maxResults=10&regionCode=IN&q=${encodeURIComponent(q)}&key=${encodeURIComponent(CFG.youtubeApiKey)}`);
+    ytResults = (r.items || []).map(it => {
+      const th = it.snippet.thumbnails && it.snippet.thumbnails.default && it.snippet.thumbnails.default.url;
+      return pl ? { list: it.id.playlistId, title: decodeHtml(it.snippet.title), sub: decodeHtml(it.snippet.channelTitle || ""), thumb: th }
+                : { id: it.id.videoId, title: decodeHtml(it.snippet.title), sub: decodeHtml(it.snippet.channelTitle || ""), thumb: th };
+    }).filter(x => x.id || x.list);
+    if (!ytResults.length) $("#ytResults").innerHTML = `<div class="muted small">${esc(t("noResults"))}</div>`;
+    else renderYtResults();
   } catch(err){ $("#ytResults").innerHTML = `<div class="muted small">${esc(t("errNetwork"))}</div>`; }
 });
 function decodeHtml(s){ const d = document.createElement("textarea"); d.innerHTML = s; return d.value; }
 function renderYtResults(){
-  $("#ytResults").innerHTML = ytResults.map((r, i) => `<div class="item">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : ""}<span class="t">${esc(r.title)}</span>
-    ${isDJ() ? `<button class="go" data-play="${i}">${esc(t("playNow"))}</button><button data-queue="${i}">+</button>` : `<button class="go" data-req="${i}">${esc(t("request"))}</button>`}</div>`).join("");
+  const dj = isDJ();
+  $("#ytResults").innerHTML = ytResults.map((r, i) => {
+    const btns = r.list
+      ? (dj ? `<button class="go" data-plplay="${i}">${esc(t("playPlaylist"))}</button>` : `<small class="muted">${esc(t("onlyDjPlaylist"))}</small>`)
+      : (dj ? `<button class="go" data-play="${i}">${esc(t("playNow"))}</button><button data-queue="${i}">+</button>` : `<button class="go" data-req="${i}">${esc(t("request"))}</button>`);
+    return `<div class="item${r.list ? " plist" : ""}">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : `<span class="plthumb">≡</span>`}<span class="t">${r.list ? `<span class="badge">${esc(t("playlist"))}</span> ` : ""}${esc(r.title)}${r.sub ? `<small class="muted">${esc(r.sub)}</small>` : ""}</span>${btns}</div>`;
+  }).join("");
 }
 $("#ytResults").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.plplay != null) { const r = ytResults[+b.dataset.plplay]; if (r) startPlaylist(r.list, r.title === t("ytLinkPlaylist") ? "" : r.title); ytResults = []; renderYtResults(); $("#ytIn").value = ""; return; }
   const i = +(b.dataset.play ?? b.dataset.queue ?? b.dataset.req), r = ytResults[i]; if (!r) return;
   if (b.dataset.play != null) djPlay(r.id, r.title === t("ytLinkSong") ? "" : r.title);
   else if (b.dataset.queue != null) djQueue(r.id, r.title === t("ytLinkSong") ? "" : r.title);
@@ -1093,28 +1189,82 @@ $("#reqList").addEventListener("click", e => {
   db.ref(`rides/${R.code}/requests/${k}`).remove();
 });
 
-async function loadStations(){
-  $("#stationList").innerHTML = `<div class="muted small">${esc(t("searching"))}</div>`;
-  const hosts = ["https://de1.api.radio-browser.info", "https://nl1.api.radio-browser.info", "https://at1.api.radio-browser.info"];
-  for (const h of hosts) {
-    try {
-      const r = await getJSON(`${h}/json/stations/search?tag=${encodeURIComponent(M.tag)}&countrycode=IN&hidebroken=true&order=votes&reverse=true&limit=40`);
-      M.stations = r.filter(s => /^https:/.test(s.url_resolved || "")).slice(0, 15).map(s => ({ name: s.name.trim().slice(0, 50), url: s.url_resolved }));
-      renderStations(); return;
-    } catch(e){}
+// ----- radio stations -----
+function favList(){ try { return JSON.parse(store.get("aa_fav_st") || "[]"); } catch(e){ return []; } }
+function isFav(url){ return favList().some(f => f.url === url); }
+function toggleFav(st){
+  let f = favList();
+  if (f.some(x => x.url === st.url)) f = f.filter(x => x.url !== st.url);
+  else { f.unshift({ name: st.name, url: st.url, sub: st.sub || "" }); toast(t("favAdded")); }
+  store.set("aa_fav_st", JSON.stringify(f.slice(0, 40)));
+}
+async function rbSearch(q){
+  for (const h of RB_HOSTS) {
+    try { return await getJSON(`${h}/json/stations/search?${q}&hidebroken=true&order=votes&reverse=true&limit=40`); } catch(e){}
   }
-  $("#stationList").innerHTML = `<div class="muted small">${esc(t("errNetwork"))}</div>`;
+  throw new Error("radio-browser");
+}
+// Turn raw results into a clean list: https streams only (needed for the app and Chrome), no duplicates.
+function cleanStations(lists){
+  const seenUrl = new Set(), seenName = new Set(), out = [];
+  lists.flat().sort((a, b) => (b.votes || 0) - (a.votes || 0)).forEach(st => {
+    const url = st.url_resolved || "", name = String(st.name || "").trim().replace(/\s+/g, " ");
+    const key = name.toLowerCase();
+    if (!/^https:/.test(url) || !name || RB_SKIP.test(name) || seenUrl.has(url) || seenName.has(key)) return;
+    seenUrl.add(url); seenName.add(key);
+    const sub = [st.country && st.countrycode !== "IN" ? st.country : "", (st.tags || "").split(",").slice(0, 2).join(", ")].filter(Boolean).join(" · ");
+    out.push({ name: name.slice(0, 50), url, sub: sub.slice(0, 60) });
+  });
+  return out.slice(0, 30);
+}
+async function loadStations(){
+  const key = M.stQuery ? "q:" + M.stQuery : M.tag;
+  if (M.tag === "fav" && !M.stQuery) { M.stations = favList(); renderStations(); return; }
+  if (M.stCache[key]) { M.stations = M.stCache[key]; renderStations(); return; }
+  M.stations = []; M.stLoading = true; renderStations();
+  try {
+    const qs = M.stQuery ? [`name=${encodeURIComponent(M.stQuery)}`, `tag=${encodeURIComponent(M.stQuery.toLowerCase())}`] : STATION_CATS[M.tag];
+    const res = await Promise.all(qs.map(q => rbSearch(q).catch(() => [])));
+    M.stations = M.stCache[key] = cleanStations(res);
+  } catch(e) { M.stations = []; }
+  M.stLoading = false;
+  renderStations();
 }
 function renderStations(){
-  $("#stationTags").innerHTML = STATION_TAGS.map(k => `<button class="${k === M.tag ? "on" : ""}" data-tag="${k}">${esc(t("tag_" + k))}</button>`).join("");
-  $("#stationList").innerHTML = M.stations.length ? M.stations.map((s, i) => `<div class="item"><span class="t">${esc(s.name)}</span>${isDJ() ? `<button class="go" data-st="${i}">${esc(t("playNow"))}</button>` : ""}</div>`).join("")
-    + (isDJ() ? "" : `<div class="muted small">${esc(t("onlyDjStation"))}</div>`) : `<div class="muted small">${esc(t("noStations"))}</div>`;
+  $("#stationTags").innerHTML = STATION_TAGS.map(k => `<button class="${k === M.tag && !M.stQuery ? "on" : ""}" data-tag="${k}">${esc(t("tag_" + k))}</button>`).join("");
+  $("#stIn").placeholder = t("stSearchPh");
+  const dj = isDJ();
+  $("#btnSurprise").hidden = !dj || !M.stations.length;
+  $("#btnSurprise").textContent = t("surprise");
+  let html;
+  if (M.stLoading) html = `<div class="muted small">${esc(t("searching"))}</div>`;
+  else if (!M.stations.length) html = `<div class="muted small">${esc(M.tag === "fav" && !M.stQuery ? t("favEmpty") : t("noStations"))}</div>`;
+  else {
+    const playing = M.state.mode === "radio" && M.state.radio ? M.state.radio.url : null;
+    html = M.stations.map((st, i) => `<div class="item st${st.url === playing ? " playing" : ""}">
+      <button class="star${isFav(st.url) ? " on" : ""}" data-fav="${i}" aria-label="${esc(t("favourite"))}">${isFav(st.url) ? "★" : "☆"}</button>
+      <span class="t">${esc(st.name)}${st.sub ? `<small class="muted">${esc(st.sub)}</small>` : ""}</span>
+      ${dj ? `<button class="go" data-st="${i}">${esc(st.url === playing ? t("playingNow") : t("playNow"))}</button>` : ""}</div>`).join("")
+      + (dj ? "" : `<div class="muted small">${esc(t("onlyDjStation"))}</div>`);
+  }
+  $("#stationList").innerHTML = html;
 }
-$("#stationTags").addEventListener("click", e => { const b = e.target.closest("[data-tag]"); if (!b) return; M.tag = b.dataset.tag; renderStations(); loadStations(); });
+function playStation(st){
+  if (!st || !isDJ()) return;
+  musicRef().update({ mode: "radio", radio: { name: st.name, url: st.url }, yt: null });
+  toast(t("nowOnAir", { name: st.name }));
+}
+$("#stationTags").addEventListener("click", e => { const b = e.target.closest("[data-tag]"); if (!b) return; M.tag = b.dataset.tag; M.stQuery = ""; $("#stIn").value = ""; loadStations(); });
+$("#stForm").addEventListener("submit", e => { e.preventDefault(); M.stQuery = $("#stIn").value.trim().slice(0, 40); loadStations(); $("#stIn").blur(); });
+$("#stIn").addEventListener("input", e => { if (!e.target.value.trim() && M.stQuery) { M.stQuery = ""; loadStations(); } });
+$("#btnSurprise").addEventListener("click", () => {
+  const list = M.stations.filter(st => !(M.state.radio && M.state.radio.url === st.url));
+  playStation(list[Math.floor(Math.random() * list.length)]);
+});
 $("#stationList").addEventListener("click", e => {
-  const b = e.target.closest("[data-st]"); if (!b || !isDJ()) return;
-  const s = M.stations[+b.dataset.st];
-  musicRef().update({ mode: "radio", radio: { name: s.name, url: s.url }, yt: null });
+  const f = e.target.closest("[data-fav]");
+  if (f) { toggleFav(M.stations[+f.dataset.fav]); if (M.tag === "fav" && !M.stQuery) M.stations = favList(); renderStations(); return; }
+  const b = e.target.closest("[data-st]"); if (b) playStation(M.stations[+b.dataset.st]);
 });
 
 function renderMusic(){
@@ -1130,6 +1280,7 @@ function renderMusic(){
   $("#btnPlayPause").hidden = !dj || !s.mode;
   $("#btnPlayPause").textContent = (s.mode === "yt" && s.yt && s.yt.paused) ? "▶" : "❚❚";
   $("#btnNext").hidden = !dj || s.mode !== "yt";
+  if (s.mode === "yt" && s.pl && s.pl.items && !s.yt) $("#btnPlayPause").hidden = true;
   $("#tabYt").setAttribute("aria-selected", M.tab === "yt");
   $("#tabRadio").setAttribute("aria-selected", M.tab === "radio");
   $("#paneYt").hidden = M.tab !== "yt"; $("#paneRadio").hidden = M.tab !== "radio";
@@ -1141,6 +1292,18 @@ function renderMusic(){
   $("#reqList").innerHTML = reqs.map(([k, r]) => `<div class="item"><span class="t">${esc(r.title || t("ytLinkSong"))} <small class="muted">· ${esc(r.name)}</small></span>${dj ? `<button class="go" data-ok="${esc(k)}">${esc(t("accept"))}</button><button data-no="${esc(k)}">×</button>` : `<small class="muted">${esc(t("pending"))}</small>`}</div>`).join("");
   $("#btnMuteMusic").textContent = M.mutedLocal ? t("musicOn") : t("musicOff");
   $("#ytDockOpen").textContent = M.blocked ? t("tapToListen") : t("openRadio");
+  // playlist bar and search type
+  const pl = s.pl;
+  $("#plBar").hidden = !(s.mode === "yt" && pl && pl.items && pl.items.length);
+  if (pl && pl.items) {
+    $("#plTitle").textContent = pl.title || t("playlist");
+    $("#plPos").textContent = t("plPos", { i: (pl.idx || 0) + 1, n: pl.items.length });
+    $("#btnPlStop").hidden = !dj; $("#btnPlStop").textContent = t("stopPlaylist");
+  }
+  $("#ytKinds").hidden = !CFG.youtubeApiKey || !dj;
+  $("#kindSongs").textContent = t("songs"); $("#kindPl").textContent = t("playlists");
+  $$("#ytKinds button").forEach(b => b.classList.toggle("on", b.dataset.kind === M.ytKind));
+  $("#ytIn").placeholder = !CFG.youtubeApiKey ? t("ytLinkPh") : M.ytKind === "playlist" && dj ? t("ytPlSearchPh") : t("ytSearchPh");
   if (M.tab === "radio") renderStations();
   renderYtResults();
 }
@@ -1286,7 +1449,7 @@ if (NATIVE && NATIVE.checkUpdate) {
   $("#btnUpdate").hidden = false;
   $("#btnUpdate").addEventListener("click", () => NATIVE.checkUpdate());
 }
-$("#buildInfo").textContent = (NATIVE && NATIVE.appVersion ? "App v" + NATIVE.appVersion() + " · " : "") + "Build 2026-12-21e" + (NATIVE ? " · Android" : "") + " · " + (((CFG.firebase || {}).projectId) || "no-config") + (CFG.agoraAppId ? " · radio ✓" : "");
+$("#buildInfo").textContent = (NATIVE && NATIVE.appVersion ? "App v" + NATIVE.appVersion() + " · " : "") + "Build 2026-12-21f" + (NATIVE ? " · Android" : "") + " · " + (((CFG.firebase || {}).projectId) || "no-config") + (CFG.agoraAppId ? " · radio ✓" : "");
 showJoinHome();
 // Opened from an invite link with a saved profile: go straight into the ride.
 if (urlCode && savedProfile()) {

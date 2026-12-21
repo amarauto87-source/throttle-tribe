@@ -168,9 +168,17 @@
       </div>
 
       <div id="paneYt">
+        <div class="plbar" id="plBar" hidden>
+          <span class="plicon">≡</span>
+          <span class="grow"><b id="plTitle"></b><small id="plPos"></small></span>
+          <button class="linkbtn" id="btnPlStop"></button>
+        </div>
+        <div class="chips" id="ytKinds" hidden>
+          <button data-kind="video" class="on" id="kindSongs"></button><button data-kind="playlist" id="kindPl"></button>
+        </div>
         <form class="search" id="ytForm">
           <input id="ytIn" autocomplete="off">
-          <button type="submit" class="sq small" aria-label="Go">›</button>
+          <button type="submit" class="sq small" data-ia="a_search" aria-label="Search">›</button>
         </form>
         <div class="list" id="ytResults"></div>
         <div class="subhead" id="queueHead"></div>
@@ -180,7 +188,14 @@
       </div>
 
       <div id="paneRadio" hidden>
-        <div class="chips" id="stationTags"></div>
+        <form class="search" id="stForm">
+          <input id="stIn" autocomplete="off">
+          <button type="submit" class="sq small" data-ia="a_search" aria-label="Search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          </button>
+        </form>
+        <div class="chips scrollx" id="stationTags"></div>
+        <button class="btn dark wide" id="btnSurprise" hidden></button>
         <div class="list" id="stationList"></div>
       </div>
 

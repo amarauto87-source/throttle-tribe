@@ -17,7 +17,7 @@ window.RIDE_CONFIG = {
 
   // 3) Optional: YouTube Data API key, to search songs by name.
   //    Without it, riders paste a YouTube link to play a song.
-  youtubeApiKey: "",
+  youtubeApiKey: "AIzaSyA4dFKjBs8LTdzYpWNCZiDLuPmiQvE89ds",
 
   // 4) Optional: the public web link of the app (for example your Netlify link).
   //    Invites sent from the Android app include this link. Leave empty to send only the ride code.
