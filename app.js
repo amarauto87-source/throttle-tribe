@@ -1034,20 +1034,16 @@ function armUnlock(){
 }
 // The DJ picks one group volume (10-100) that every phone follows; while someone talks it drops to a quarter.
 function groupVol(){ const v = +((M.state || {}).vol); return v >= 10 && v <= 100 ? v : 80; }
-// In the Android app the phone's own media volume carries the DJ's level (phone browsers ignore a page's volume).
-const NATIVE_VOL = !!(NATIVE && NATIVE.setMediaVolume);
-let lastNativeVol = null, lastDuck = false;
+// Song volume only: the phone's own volume (calls, ride radio) is never changed.
+// In the Android app a small script inside the YouTube player holds the song at this level;
+// elsewhere the YouTube player's own volume is used (works in laptop browsers).
+const SONG_VOL_IN_PLAYER = !!(NATIVE && NATIVE.songVolumeSupported && NATIVE.songVolumeSupported());
 function applyVolumes(){
   const duck = ttsTalking || [...V.speaking].some(id => id !== uid);
   const base = groupVol();
-  if (NATIVE_VOL) {
-    if (M.state && M.state.vol != null && M.state.vol !== lastNativeVol) { lastNativeVol = M.state.vol; lastDuck = false; NATIVE.setMediaVolume(base); }
-    // Only for other riders' voices while music plays (spoken alerts use the media volume themselves).
-    const voiceDuck = !!(M.state && M.state.mode) && [...V.speaking].some(id => id !== uid);
-    if (voiceDuck !== lastDuck && NATIVE.duckMedia) { lastDuck = voiceDuck; NATIVE.duckMedia(voiceDuck); }
-  }
-  const vol = M.mutedLocal ? 0 : NATIVE_VOL ? 100 : duck ? Math.max(6, Math.round(base * 0.25)) : base;
-  try { if (M.yt && M.yt.setVolume) { M.yt.setVolume(vol); if (M.mutedLocal) M.yt.mute(); else M.yt.unMute(); } } catch(e){}
+  const vol = M.mutedLocal ? 0 : duck ? Math.max(6, Math.round(base * 0.25)) : base;
+  try { if (M.yt && M.yt.setVolume) { M.yt.setVolume(SONG_VOL_IN_PLAYER ? 100 : vol); if (M.mutedLocal) M.yt.mute(); else M.yt.unMute(); } } catch(e){}
+  if (SONG_VOL_IN_PLAYER) { try { M.yt.getIframe().contentWindow.postMessage(JSON.stringify({ ttSongVolume: vol / 100 }), "*"); } catch(e){} }
   M.audio.volume = vol / 100; M.audio.muted = M.mutedLocal;
 }
 setInterval(() => { if (R.code && M.state.mode) { applyMusic(); setYtStatus(); } }, 3000);
@@ -1612,7 +1608,7 @@ if (NATIVE && NATIVE.checkUpdate) {
   $("#btnUpdate").hidden = false;
   $("#btnUpdate").addEventListener("click", () => NATIVE.checkUpdate());
 }
-$("#buildInfo").textContent = (NATIVE && NATIVE.appVersion ? "App v" + NATIVE.appVersion() + " · " : "") + "Build 2026-12-22b" + (NATIVE ? " · Android" : "") + " · " + (((CFG.firebase || {}).projectId) || "no-config") + (CFG.agoraAppId ? " · radio ✓" : "");
+$("#buildInfo").textContent = (NATIVE && NATIVE.appVersion ? "App v" + NATIVE.appVersion() + " · " : "") + "Build 2026-12-22c" + (NATIVE ? " · Android" : "") + " · " + (((CFG.firebase || {}).projectId) || "no-config") + (CFG.agoraAppId ? " · radio ✓" : "");
 showJoinHome();
 setTimeout(takeNativeShare, 800);
 // Opened from an invite link with a saved profile: go straight into the ride.
