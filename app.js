@@ -1032,9 +1032,12 @@ function armUnlock(){
   toast(t("tapToListen"), 5000);
   document.addEventListener("click", () => { M.blocked = false; applyMusic(); }, { once: true, capture: true });
 }
+// The DJ picks one group volume (10-100) that every phone follows; while someone talks it drops to a quarter.
+function groupVol(){ const v = +((M.state || {}).vol); return v >= 10 && v <= 100 ? v : 80; }
 function applyVolumes(){
   const duck = ttsTalking || [...V.speaking].some(id => id !== uid);
-  const vol = M.mutedLocal ? 0 : duck ? 18 : 100;
+  const base = groupVol();
+  const vol = M.mutedLocal ? 0 : duck ? Math.max(6, Math.round(base * 0.25)) : base;
   try { if (M.yt && M.yt.setVolume) { M.yt.setVolume(vol); if (M.mutedLocal) M.yt.mute(); else M.yt.unMute(); } } catch(e){}
   M.audio.volume = vol / 100; M.audio.muted = M.mutedLocal;
 }
@@ -1047,6 +1050,33 @@ $("#btnOpenMusic").addEventListener("click", () => openSheet("#shMusic"));
 $("#miniPlay").addEventListener("click", () => djToggle());
 $("#miniNext").addEventListener("click", () => djNext());
 $("#miniMute").addEventListener("click", () => $("#btnMuteMusic").click());
+
+// ----- group volume (DJ only) -----
+let volTimer = null;
+function setGroupVol(v, now_){
+  if (!isDJ()) return;
+  v = Math.max(10, Math.min(100, Math.round(v / 5) * 5));
+  M.state.vol = v; applyVolumes(); renderVol();
+  clearTimeout(volTimer);
+  const send = () => musicRef("vol").set(v);
+  if (now_) send(); else volTimer = setTimeout(send, 250);
+}
+function renderVol(){
+  const dj = isDJ(), v = groupVol();
+  if (document.activeElement !== $("#groupVol")) $("#groupVol").value = v;
+  $("#groupVol").disabled = !dj;
+  $("#volVal").textContent = v + "%";
+  $("#volLbl").textContent = t("groupVolume");
+  $("#volPresets").hidden = !dj;
+  const names = { 30: t("volSoft"), 60: t("volMedium"), 100: t("volLoud") };
+  $$("#volPresets button").forEach(b => { b.textContent = names[b.dataset.vol]; b.classList.toggle("on", +b.dataset.vol === v); });
+  const djName = (M.state.dj && R.riders[M.state.dj] && R.riders[M.state.dj].name) || "DJ";
+  $("#volNote").textContent = dj ? t("volNoteDj") : t("volNoteRider", { name: djName });
+  $("#volBox").classList.toggle("ro", !dj);
+}
+$("#groupVol").addEventListener("input", e => setGroupVol(+e.target.value));
+$("#groupVol").addEventListener("change", e => setGroupVol(+e.target.value, true));
+$("#volPresets").addEventListener("click", e => { const b = e.target.closest("[data-vol]"); if (b) setGroupVol(+b.dataset.vol, true); });
 
 // ----- mini player + now playing -----
 const ytThumb = id => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
@@ -1411,6 +1441,7 @@ function renderMusic(){
   $("#reqList").innerHTML = reqs.map(([k, r]) => `<div class="item"><span class="t">${esc(r.title || t("ytLinkSong"))} <small class="muted">· ${esc(r.name)}</small></span>${dj ? `<button class="go" data-ok="${esc(k)}">${esc(t("accept"))}</button><button data-no="${esc(k)}">×</button>` : `<small class="muted">${esc(t("pending"))}</small>`}</div>`).join("");
   $("#btnMuteMusic").textContent = M.mutedLocal ? t("musicOn") : t("musicOff");
   renderMoods();
+  renderVol();
   const online = Object.values(R.riders || {}).filter(r => r.online && !r.ended).length || 1;
   $("#musicListeners").textContent = t("listening", { n: online });
   $("#shareHint").hidden = !NATIVE; $("#shareHint").textContent = t("shareHint");
@@ -1572,7 +1603,7 @@ if (NATIVE && NATIVE.checkUpdate) {
   $("#btnUpdate").hidden = false;
   $("#btnUpdate").addEventListener("click", () => NATIVE.checkUpdate());
 }
-$("#buildInfo").textContent = (NATIVE && NATIVE.appVersion ? "App v" + NATIVE.appVersion() + " · " : "") + "Build 2026-12-21g" + (NATIVE ? " · Android" : "") + " · " + (((CFG.firebase || {}).projectId) || "no-config") + (CFG.agoraAppId ? " · radio ✓" : "");
+$("#buildInfo").textContent = (NATIVE && NATIVE.appVersion ? "App v" + NATIVE.appVersion() + " · " : "") + "Build 2026-12-22a" + (NATIVE ? " · Android" : "") + " · " + (((CFG.firebase || {}).projectId) || "no-config") + (CFG.agoraAppId ? " · radio ✓" : "");
 showJoinHome();
 setTimeout(takeNativeShare, 800);
 // Opened from an invite link with a saved profile: go straight into the ride.

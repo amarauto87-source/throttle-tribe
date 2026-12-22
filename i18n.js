@@ -1,5 +1,8 @@
 window.I18N = {
 en: {
+  groupVolume: "Group volume", volSoft: "Soft", volMedium: "Medium", volLoud: "Loud",
+  volNoteDj: "You are DJ: this sets the music volume on every rider's phone. Voices still come through over it.",
+  volNoteRider: "{name} (DJ) sets the music volume for everyone. You can still mute music on your phone.",
   youAreDj: "You are DJ",
   openMusic: "Open group music", groupMusic: "Group music", listening: "{n} listening", pickVibe: "Pick a vibe · one tap plays for everyone",
   musicIdleTitle: "Group music", musicIdleDj: "Tap to pick a vibe", musicIdle: "{name} will start the music", liveRadio: "Live radio",
@@ -91,6 +94,9 @@ en: {
   justNow: "just now", secAgo: "{n} sec ago", minAgo: "{n} min ago", hrAgo: "{n} h ago"
 },
 hi: {
+  groupVolume: "ग्रुप वॉल्यूम", volSoft: "धीमा", volMedium: "मीडियम", volLoud: "तेज़",
+  volNoteDj: "आप DJ हैं: इससे हर राइडर के फ़ोन पर म्यूज़िक की आवाज़ तय होती है। बात करने की आवाज़ फिर भी ऊपर सुनाई देगी।",
+  volNoteRider: "{name} (DJ) सबके लिए म्यूज़िक की आवाज़ तय करते हैं। आप अपने फ़ोन पर म्यूज़िक बंद कर सकते हैं।",
   youAreDj: "आप DJ हैं",
   openMusic: "ग्रुप म्यूज़िक खोलें", groupMusic: "ग्रुप म्यूज़िक", listening: "{n} सुन रहे हैं", pickVibe: "मूड चुनें · एक टैप, सबके लिए बजेगा",
   musicIdleTitle: "ग्रुप म्यूज़िक", musicIdleDj: "मूड चुनने के लिए टैप करें", musicIdle: "{name} म्यूज़िक शुरू करेंगे", liveRadio: "लाइव रेडियो",

@@ -335,3 +335,19 @@ html:lang(hi) .mood b{font:700 17px/1.1 var(--body);text-transform:none}
 .mini-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ytwrap{z-index:1}
 .mini-ico{z-index:2}
+
+/* ---------- v9: group volume ---------- */
+.volbox{background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;gap:8px}
+.volhead{display:flex;justify-content:space-between;align-items:baseline}
+.volhead label{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+html:lang(hi) .volhead label{text-transform:none}
+.volhead b{font:700 20px/1 var(--display);color:var(--brass)}
+.volrow{display:flex;align-items:center;gap:10px}
+.volico{font-size:16px;width:20px;text-align:center}
+#groupVol{flex:1;height:32px;accent-color:var(--brass);margin:0}
+.volbox.ro #groupVol{opacity:.6}
+.volpresets{display:flex;gap:8px}
+.volpresets[hidden]{display:none}
+.volpresets button{flex:1;background:var(--ink);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:8px 0;font-weight:600;font-size:14px}
+.volpresets button.on{background:#d4a24c26;border-color:var(--brass);color:var(--brass)}
+.volbox p{margin:0}
